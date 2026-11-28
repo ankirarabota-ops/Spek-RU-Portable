@@ -1,3 +1,4 @@
+
 name: Build Spek-X RU Portable
 
 on:
@@ -6,14 +7,20 @@ on:
 jobs:
   build:
     runs-on: windows-latest
+
     steps:
       - uses: actions/checkout@v4
+
+      - name: Extract source archive
+        run: Expand-Archive -Path Spek-X-0.9.4-RU-build-kit.zip -DestinationPath .
+
       - uses: msys2/setup-msys2@v2
         with:
           msystem: MINGW64
           update: true
           install: >-
             base-devel
+            git
             mingw-w64-x86_64-toolchain
             mingw-w64-x86_64-wxwidgets3.2-msw
             mingw-w64-x86_64-ffmpeg
@@ -21,10 +28,14 @@ jobs:
             autoconf
             automake
             intltool
-      - name: Build
+            zip
+
+      - name: Build EXE
         shell: msys2 {0}
+        working-directory: spek-X-0.9.4
         run: ./dist/win/bundle.sh
+
       - uses: actions/upload-artifact@v4
         with:
           name: Spek-X-RU-Portable
-          path: dist/win/Spek/spek.exe
+          path: spek-X-0.9.4/dist/win/Spek/spek.exe
