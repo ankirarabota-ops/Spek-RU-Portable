@@ -28,6 +28,8 @@ jobs:
       - name: Build static dependencies
         working-directory: spek-X-0.9.4
         run: ./dist/win/install_deps.sh
+      - name: Fix int64_t header
+        run: sed -i '1i #include <cstdint>' spek-X-0.9.4/src/spek-audio.h
 
       - name: Build standalone EXE
         working-directory: spek-X-0.9.4
