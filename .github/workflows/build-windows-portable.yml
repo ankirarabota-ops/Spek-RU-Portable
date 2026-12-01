@@ -34,7 +34,6 @@ jobs:
           $path = "spek-X-0.9.4/src/spek-audio.h"
           $text = [System.IO.File]::ReadAllText($path)
           [System.IO.File]::WriteAllText($path, "#include <cstdint>`n" + $text, [System.Text.UTF8Encoding]::new($false))
-        run: sed -i '1i #include <cstdint>' spek-X-0.9.4/src/spek-audio.h
 
       - name: Build standalone EXE
         working-directory: spek-X-0.9.4
