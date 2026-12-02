@@ -42,5 +42,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Spek-X-RU-Portable-x64
-          path: spek-X-0.9.4/dist/win/Spek/spek.exe
+          path: spek-X-0.9.4/dist/win/Spek/Spek.zip
           if-no-files-found: error
