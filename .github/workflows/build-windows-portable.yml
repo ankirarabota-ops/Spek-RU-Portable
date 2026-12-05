@@ -1,1 +1,103 @@
+name: Build Spek 0.8.5 RU Portable
 
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'Spek-0.8.5-RU-Portable-source.zip'
+      - '.github/workflows/build-windows-portable.yml'
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up MSYS2 UCRT64
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            base-devel
+            autoconf
+            automake
+            libtool
+            gettext-devel
+            gettext-tools
+            zip
+            unzip
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-ffmpeg
+            mingw-w64-ucrt-x86_64-wxwidgets-msw
+            mingw-w64-ucrt-x86_64-ntldd
+
+      - name: Extract source archive
+        run: |
+          test -f Spek-0.8.5-RU-Portable-source.zip
+          rm -rf source package Spek
+          mkdir -p source package
+          unzip -q Spek-0.8.5-RU-Portable-source.zip -d source
+          test -f source/spek-0.8.5/configure.ac
+
+      - name: Compile Windows resources
+        run: |
+          cd source/spek-0.8.5/dist/win
+          windres spek.rc -O coff -o spek.res
+          cd ../../..
+          mkdir -p source/spek-0.8.5/src/dist/win
+          cp source/spek-0.8.5/dist/win/spek.res source/spek-0.8.5/src/dist/win/
+
+      - name: Build Spek
+        run: |
+          cd source/spek-0.8.5
+          export PATH="/ucrt64/bin:$PATH"
+          export PKG_CONFIG_PATH="/ucrt64/lib/pkgconfig"
+          export LDFLAGS="-mwindows $PWD/dist/win/spek.res"
+          ./autogen.sh --host=x86_64-w64-mingw32 --disable-valgrind --prefix="$PWD/../../package"
+          make -j2
+          make install
+          test -f ../../package/bin/spek.exe
+          test -f ../../package/share/locale/ru/LC_MESSAGES/spek.mo
+
+      - name: Prepare portable folder
+        run: |
+          APP="$PWD/Spek"
+          mkdir -p "$APP/ru" "$APP/lic"
+          cp package/bin/spek.exe "$APP/"
+          cp source/spek-0.8.5/LICENCE.md "$APP/"
+          cp source/spek-0.8.5/README.md "$APP/"
+          cp -a source/spek-0.8.5/lic/. "$APP/lic/"
+          cp package/share/locale/ru/LC_MESSAGES/spek.mo "$APP/ru/"
+          if [ -f /ucrt64/share/locale/ru/LC_MESSAGES/wxstd.mo ]; then
+            cp /ucrt64/share/locale/ru/LC_MESSAGES/wxstd.mo "$APP/ru/"
+          fi
+          ntldd -R "$APP/spek.exe" > dependencies.txt
+          sed -nE 's/.* => ([A-Za-z]:\\[^ ]+).*/\1/p' dependencies.txt | sort -u | while IFS= read -r winpath; do
+            unixpath=$(cygpath -u "$winpath")
+            case "$unixpath" in
+              /ucrt64/bin/*)
+                [ -f "$unixpath" ] && cp -n "$unixpath" "$APP/" || true
+                ;;
+            esac
+          done
+          test -f "$APP/spek.exe"
+          test -f "$APP/ru/spek.mo"
+          ls -la "$APP"
+
+      - name: Create portable ZIP
+        run: |
+          zip -qr Spek-0.8.5-RU-Portable.zip Spek
+
+      - name: Upload portable build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Spek-0.8.5-RU-Portable
+          path: Spek-0.8.5-RU-Portable.zip
+          if-no-files-found: error
